@@ -1,0 +1,217 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Xtrium Supplier Graph Schema — Scraper Extraction Format",
+  "description": "Extraction schema for supplier websites. Nulls are valid and expected. Only populate fields with explicit page evidence. Raw field on every nested object is mandatory. Certification and regulation details belong in the compliance schema — this schema carries only the relationship hooks. IDs are assigned by load_to_neo4j.py — leave all ID fields null during extraction.",
+  "type": "object",
+  "required": ["suppliers"],
+  "properties": {
+    "suppliers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["company_name", "sources"],
+        "properties": {
+
+          "supplier_id": {
+            "type": ["string", "null"],
+            "description": "Xtrium internal UUID. Format: sup_{12-char hex}. Assigned by load_to_neo4j.py — leave null during extraction. Only Neo4j primary key and cross-graph join key for this supplier."
+          },
+          "duns_number": {
+            "type": ["string", "null"],
+            "description": "Dun & Bradstreet DUNS number if findable on site. 9-digit string. Used by ID resolver for deduplication — not the primary key."
+          },
+          "company_name": {
+            "type": "string",
+            "description": "Full legal or trade name as it appears on the site"
+          },
+          "canonical_name": {
+            "type": ["string", "null"],
+            "description": "Lowercase hyphenated slug. e.g. 'dow-chemical', 'basf-se'. Derived from company_name by normalize_canonical_name(). Used for fallback deduplication — not the primary key."
+          },
+          "headquarters_location": {
+            "type": ["string", "null"],
+            "description": "City, Country format. Only populate if explicitly stated on site."
+          },
+          "website": {
+            "type": ["string", "null"],
+            "description": "Root domain URL"
+          },
+          "company_description": {
+            "type": ["string", "null"],
+            "description": "Brief description from About page or homepage — verbatim or lightly summarized"
+          },
+          "industry_sector": {
+            "type": ["string", "null"],
+            "description": "e.g. polymer, specialty chemicals, biomedical, metals, composites, adhesives"
+          },
+          "supply_chain_tier": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 3,
+            "description": "1=raw material producer, 2=processor or compounder, 3=distributor or reseller"
+          },
+          "typical_lead_time_days": {
+            "type": ["integer", "null"],
+            "description": "Only populate if a specific number is explicitly stated on site"
+          },
+
+          "manufacturing_sites": {
+            "type": "array",
+            "description": "Production or processing locations explicitly mentioned on the site",
+            "items": {
+              "type": "object",
+              "required": ["location"],
+              "properties": {
+                "location": { "type": "string" },
+                "country": { "type": ["string", "null"] },
+                "site_type": {
+                  "type": ["string", "null"],
+                  "description": "e.g. manufacturing, R&D, warehouse, headquarters"
+                },
+                "raw": {
+                  "type": ["string", "null"],
+                  "description": "Verbatim text this site was extracted from"
+                }
+              }
+            }
+          },
+
+          "certification_references": {
+            "type": "array",
+            "description": "Company-level certification mentions. Each entry creates a [:HOLDS_CERTIFICATION] edge from this supplier to a ComplianceEntity:Certification node. Full certification structure lives in the compliance schema — only capture what is needed to create the edge here.",
+            "items": {
+              "type": "object",
+              "required": ["entity_name"],
+              "properties": {
+                "entity_name": {
+                  "type": "string",
+                  "description": "Certification name exactly as it appears. e.g. 'ISO 9001:2015', 'IATF 16949', 'AS9100D', 'ISO 14001', 'NADCAP'. Resolver maps this to a cmp_{hex} node."
+                },
+                "cert_scope": {
+                  "type": ["string", "null"],
+                  "description": "Scope if stated on page. e.g. 'all manufacturing sites', 'polymer compounding operations'"
+                },
+                "certificate_url": {
+                  "type": ["string", "null"],
+                  "description": "Direct URL to certificate document if linked"
+                },
+                "evidence_level": {
+                  "type": ["string", "null"],
+                  "enum": ["self_declared", "datasheet_reference", "certificate_linked", "third_party_audited", null]
+                },
+                "raw": {
+                  "type": ["string", "null"],
+                  "description": "Verbatim text this certification was extracted from"
+                }
+              }
+            }
+          },
+          "certifications_raw": {
+            "type": ["string", "null"],
+            "description": "Fallback verbatim certification text when structured parsing is ambiguous. e.g. 'ISO 9001:2015, IATF 16949 certified at all manufacturing sites'"
+          },
+
+          "regulation_references": {
+            "type": "array",
+            "description": "Company-level regulatory compliance mentions. Each entry creates a [:CLAIMS_COMPLIANCE] edge from this supplier to a ComplianceEntity:Regulation node.",
+            "items": {
+              "type": "object",
+              "required": ["entity_name"],
+              "properties": {
+                "entity_name": {
+                  "type": "string",
+                  "description": "Regulation name as it appears. e.g. 'REACH', 'RoHS', 'ITAR registered'. Resolver maps to cmp_{hex} node."
+                },
+                "compliance_status": {
+                  "type": ["string", "null"],
+                  "enum": ["compliant", "non_compliant", "restricted", "exempt", "in_progress", "unknown", null]
+                },
+                "raw": {
+                  "type": ["string", "null"],
+                  "description": "Verbatim text this regulation reference was extracted from"
+                }
+              }
+            }
+          },
+
+          "products_offered": {
+            "type": "array",
+            "description": "Each distinct product, grade, or material offered. Each item links to a materials record via cross_graph_material_id.",
+            "items": {
+              "type": "object",
+              "required": ["product_name", "source_url"],
+              "properties": {
+                "product_name": { "type": "string" },
+                "grade": {
+                  "type": ["string", "null"],
+                  "description": "Grade or variant designation. e.g. 'PA66 GF30', 'Grade 5', 'Medical Grade'"
+                },
+                "product_id": {
+                  "type": ["string", "null"],
+                  "description": "Supplier internal SKU or product code if present on page"
+                },
+                "category": {
+                  "type": ["string", "null"],
+                  "description": "Product category as labeled by the supplier"
+                },
+                "source_url": {
+                  "type": "string",
+                  "description": "Exact URL this product was extracted from"
+                },
+                "datasheet_url": {
+                  "type": ["string", "null"],
+                  "description": "Direct URL to PDF datasheet if linked"
+                },
+                "cross_graph_material_id": {
+                  "type": ["string", "null"],
+                  "description": "Xtrium material_id (mat_{hex}) of the corresponding materials record. Populated by load_to_neo4j.py after material ID resolution — leave null during extraction."
+                }
+              }
+            }
+          },
+
+          "is_verified": {
+            "type": "boolean",
+            "default": false,
+            "description": "Always false from scraper. Set true only after human review."
+          },
+
+          "data_completeness_flags": {
+            "type": "object",
+            "description": "Signals downstream agents which fields require non-web sources.",
+            "properties": {
+              "review_score":          { "type": "string", "enum": ["manual_only", "api_only", "scrapeable", "unknown"], "default": "manual_only" },
+              "defect_rate_ppm":       { "type": "string", "enum": ["manual_only", "api_only", "scrapeable", "unknown"], "default": "manual_only" },
+              "on_time_delivery_rate": { "type": "string", "enum": ["manual_only", "api_only", "scrapeable", "unknown"], "default": "manual_only" },
+              "pricing":               { "type": "string", "enum": ["manual_only", "api_only", "scrapeable", "unknown"], "default": "api_only" },
+              "inventory_levels":      { "type": "string", "enum": ["manual_only", "api_only", "scrapeable", "unknown"], "default": "api_only" }
+            }
+          },
+
+          "sources": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/source_citation" }
+          }
+
+        }
+      }
+    }
+  },
+
+  "$defs": {
+    "source_citation": {
+      "type": "object",
+      "required": ["source_name", "tier"],
+      "properties": {
+        "source_name": { "type": "string" },
+        "source_url": { "type": ["string", "null"] },
+        "doi": { "type": ["string", "null"] },
+        "tier": {
+          "type": "string",
+          "enum": ["tier1", "tier2", "tier3"],
+          "description": "tier1=official/govt/peer-reviewed, tier2=supplier datasheet/industry body, tier3=general web/unverified"
+        }
+      }
+    }
+  }
+}

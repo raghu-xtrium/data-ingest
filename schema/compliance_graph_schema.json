@@ -1,0 +1,201 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Xtrium Compliance Graph Schema — Scraper Extraction Format",
+  "description": "Captures regulations, standards, and certifications found on supplier pages. Three distinct entity types per industry practice — regulation (legal instrument), standard (technical document), certification (third-party attestation). All share the cmp_{hex} UUID namespace to prevent cross-type duplication. Feeds Graph 3. Dedicated compliance agents enrich nodes from authoritative regulatory databases — this schema captures only what supplier websites assert.",
+  "type": "object",
+  "required": ["context", "compliance_records", "sources"],
+  "properties": {
+
+    "context": {
+      "type": "object",
+      "description": "The entity this record was extracted from. All IDs populated by load_to_neo4j.py — leave null during extraction.",
+      "required": ["source_url"],
+      "properties": {
+        "supplier_id": {
+          "type": ["string", "null"],
+          "description": "Xtrium supplier_id (sup_{hex}). Populated by loader."
+        },
+        "material_id": {
+          "type": ["string", "null"],
+          "description": "Xtrium material_id (mat_{hex}). Null if company-level only. Populated by loader."
+        },
+        "supplier_canonical_name": {
+          "type": ["string", "null"],
+          "description": "Used by resolver to look up supplier_id. Must match canonical_name in supplier schema."
+        },
+        "material_canonical_name": {
+          "type": ["string", "null"],
+          "description": "Used by resolver to look up material_id. Must match canonical_name in materials schema."
+        },
+        "source_url": {
+          "type": "string",
+          "description": "Exact URL this record was extracted from"
+        },
+        "page_type": {
+          "type": ["string", "null"],
+          "enum": ["product_page", "spec_sheet", "pdf_datasheet", "about_page", "compliance_page", null]
+        }
+      }
+    },
+
+    "compliance_records": {
+      "type": "array",
+      "description": "One record per distinct compliance entity found on the page. Each resolves to one node type: Regulation, Standard, or Certification. All share the cmp_{hex} UUID namespace.",
+      "items": {
+        "type": "object",
+        "required": ["claim_text", "compliance_entity_type", "claim_level"],
+        "properties": {
+
+          "compliance_id": {
+            "type": ["string", "null"],
+            "description": "Xtrium internal UUID. Format: cmp_{12-char hex}. Assigned by load_to_neo4j.py — leave null during extraction."
+          },
+          "claim_text": {
+            "type": "string",
+            "description": "REQUIRED. Verbatim text exactly as it appears on the page."
+          },
+          "compliance_entity_type": {
+            "type": "string",
+            "enum": ["regulation", "standard", "certification"],
+            "description": "REQUIRED. regulation=legal instrument. standard=technical document. certification=third-party attestation."
+          },
+          "claim_level": {
+            "type": "string",
+            "enum": ["material", "product", "company", "site"],
+            "description": "REQUIRED. Determines which node the relationship edge originates from."
+          },
+          "entity_name": {
+            "type": ["string", "null"],
+            "description": "Name of the regulation, standard, or certification as identified. Used by resolver to look up or mint cmp_{hex}."
+          },
+          "entity_canonical_name": {
+            "type": ["string", "null"],
+            "description": "Normalized slug. Populated by loader via normalize_canonical_name() — leave null during extraction."
+          },
+
+          "regulation_fields": {
+            "type": ["object", "null"],
+            "description": "Populate only when compliance_entity_type = regulation.",
+            "properties": {
+              "jurisdiction": {
+                "type": ["string", "null"],
+                "description": "Raw jurisdiction text. Loader normalizes to: eu, us, us-california, cn, global, uk, jp, kr."
+              },
+              "regulation_type": {
+                "type": ["string", "null"],
+                "enum": ["chemical_restriction", "environmental", "product_safety", "export_control", "food_contact", "medical_device", "workplace_safety", "trade_compliance", "other", null]
+              },
+              "enforcing_body": {
+                "type": ["string", "null"],
+                "description": "e.g. European Commission, US EPA, US FDA, US State Dept, ECHA"
+              },
+              "compliance_status": {
+                "type": ["string", "null"],
+                "enum": ["compliant", "non_compliant", "restricted", "exempt", "in_progress", "unknown", null]
+              },
+              "is_restricted": { "type": ["boolean", "null"] },
+              "restriction_details": {
+                "type": ["string", "null"],
+                "description": "Verbatim restriction or exemption details. e.g. 'Lead content < 0.1% by weight'"
+              },
+              "effective_date": { "type": ["string", "null"] },
+              "substance_references": {
+                "type": "array",
+                "description": "Specific substances mentioned in context of this regulation. e.g. ['Lead', 'Cadmium', 'PFOS']",
+                "items": { "type": "string" }
+              }
+            }
+          },
+
+          "standard_fields": {
+            "type": ["object", "null"],
+            "description": "Populate only when compliance_entity_type = standard.",
+            "properties": {
+              "standards_body": {
+                "type": ["string", "null"],
+                "description": "e.g. ISO, ASTM, IEC, ANSI, DIN, BSI, SAE, JEDEC, NACE, USP, EN"
+              },
+              "standard_number": {
+                "type": ["string", "null"],
+                "description": "Numeric part of the standard. e.g. '10993-1', 'D638', '60068-2-1'"
+              },
+              "standard_part": {
+                "type": ["string", "null"],
+                "description": "Part or section if applicable. e.g. 'Part 1', 'Annex XVII'"
+              },
+              "version_year": {
+                "type": ["string", "null"],
+                "description": "Year of standard version if stated. e.g. '2022', '2015'"
+              },
+              "test_type": {
+                "type": ["string", "null"],
+                "description": "What the standard tests or defines. e.g. 'biocompatibility', 'tensile testing', 'flammability'"
+              },
+              "conformance_claim": {
+                "type": ["string", "null"],
+                "enum": ["tested_to", "conforms_to", "designed_to", "references", null]
+              }
+            }
+          },
+
+          "certification_fields": {
+            "type": ["object", "null"],
+            "description": "Populate only when compliance_entity_type = certification.",
+            "properties": {
+              "issuing_body": {
+                "type": ["string", "null"],
+                "description": "The accredited body that issued this certificate. e.g. TÜV Rheinland, BSI, DNV, UL, SGS, Intertek, FDA. NOT the standards body — the certifier."
+              },
+              "underlying_standard": {
+                "type": ["string", "null"],
+                "description": "Standard this certification attests to. e.g. 'ISO 9001:2015', 'ISO 10993'. Creates [:ATTESTS_TO] edge to Standard node."
+              },
+              "cert_type": {
+                "type": ["string", "null"],
+                "enum": ["quality_management", "environmental_management", "safety", "medical_biocompatibility", "automotive", "aerospace", "food_contact", "electrical_safety", "chemical_safety", "export_control", "sustainability", "other", null]
+              },
+              "certificate_number": { "type": ["string", "null"] },
+              "certificate_url": {
+                "type": ["string", "null"],
+                "description": "Direct URL to certificate document if linked. High priority for downstream agents."
+              },
+              "issue_date": { "type": ["string", "null"] },
+              "expiry_date": {
+                "type": ["string", "null"],
+                "description": "Certificate expiry date. Critical for compliance monitoring."
+              },
+              "cert_scope": { "type": ["string", "null"] },
+              "evidence_level": {
+                "type": ["string", "null"],
+                "enum": ["self_declared", "datasheet_reference", "certificate_linked", "third_party_audited", null]
+              }
+            }
+          }
+
+        }
+      }
+    },
+
+    "sources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/source_citation" }
+    }
+  },
+
+  "$defs": {
+    "source_citation": {
+      "type": "object",
+      "required": ["source_name", "tier"],
+      "properties": {
+        "source_name": { "type": "string" },
+        "source_url": { "type": ["string", "null"] },
+        "doi": { "type": ["string", "null"] },
+        "tier": {
+          "type": "string",
+          "enum": ["tier1", "tier2", "tier3"],
+          "description": "tier1=official regulatory body/government database, tier2=supplier datasheet/accredited body, tier3=general web/self-declared"
+        }
+      }
+    }
+  }
+}

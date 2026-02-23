@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["material_name", "properties", "sources"],
+  "properties": {
+    "material_name": {"type": "string"},
+    "chemical_formula": {"type": ["string", "null"]},
+    "canonical_name": {"type": ["string", "null"]},
+    "material_type": {"type": ["string", "null"]},
+    "properties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "value", "unit", "source"],
+        "properties": {
+          "name": {"type": "string"},
+          "value": {"type": "number"},
+          "unit": {"type": "string"},
+          "source": {"$ref": "#/$defs/source_citation"},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 100}
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/source_citation"}
+    }
+  },
+  "$defs": {
+    "source_citation": {
+      "type": "object",
+      "required": ["source_name", "tier"],
+      "properties": {
+        "source_name": {"type": "string"},
+        "source_url": {"type": ["string", "null"]},
+        "doi": {"type": ["string", "null"]},
+        "tier": {"type": "string", "enum": ["tier1", "tier2", "tier3"]}
+      }
+    }
+  }
+}

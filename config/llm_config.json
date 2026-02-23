@@ -1,0 +1,46 @@
+{
+  "routing": {
+    "schema_inference": "claude",
+    "pdf_extraction":   "claude",
+    "bulk_extraction":  "gemini",
+    "classification":   "gemini"
+  },
+  "fallback_chain": ["claude", "gemini"],
+  "providers": {
+    "claude": {
+      "active": true,
+      "model": "claude-sonnet-4-5",
+      "max_tokens": 4096,
+      "cost_per_1m_input":  3.00,
+      "cost_per_1m_output": 15.00
+    },
+    "gemini": {
+      "active": true,
+      "model": "gemini-2.0-flash",
+      "max_tokens": 8192,
+      "cost_per_1m_input":  0.10,
+      "cost_per_1m_output": 0.40
+    },
+    "deepseek": {
+      "active": false,
+      "model": "deepseek-chat",
+      "max_tokens": 4096,
+      "cost_per_1m_input":  0.014,
+      "cost_per_1m_output": 0.28
+    },
+    "openai": {
+      "active": false,
+      "model": "gpt-4o-mini",
+      "max_tokens": 4096,
+      "cost_per_1m_input":  0.15,
+      "cost_per_1m_output": 0.60
+    },
+    "ollama": {
+      "active": false,
+      "model": "llama3.2",
+      "base_url": "http://localhost:11434",
+      "cost_per_1m_input":  0.00,
+      "cost_per_1m_output": 0.00
+    }
+  }
+}
