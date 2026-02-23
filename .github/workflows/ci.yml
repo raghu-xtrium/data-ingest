@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install ruff
+        run: pip install ruff
+      - name: Lint
+        run: ruff check src/
+
+  schema-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate JSON schemas
+        run: python -c "import json, pathlib; [json.loads(f.read_text()) for f in pathlib.Path('schema').glob('*.json')]"
+      - name: Validate seed data
+        run: python -c "import json, pathlib; [json.loads(f.read_text()) for f in pathlib.Path('data/seeds').glob('*.json')]"
